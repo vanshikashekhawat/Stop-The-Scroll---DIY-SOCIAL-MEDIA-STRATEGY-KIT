@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+</head>
+<body>
+<title>Stop the Scroll</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800;900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: one long worksheet. Hero, sticky step nav with progress, eleven steps in order, last step compiles everything. */
+:root{
+  --paper:#F2F4F9; --surface:#FFFFFF; --field:#F8F9FD; --ink:#0A1230; --ink2:#4B5476; --line:#D8DDEA;
+  --blue:#1448D8; --on-blue:#FFFFFF; --blue-soft:#E4EAFD; --good:#0E7C4A; --bad:#A33A1B;
+  --hero-bg:#0A1230; --hero-fg:#F2F4F9; --hero-dim:#A9B4DA;
+  --display:'Archivo','Arial Black',Arial,sans-serif; --text:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#070B1C; --surface:#0E1530; --field:#0A1126; --ink:#EEF1FA; --ink2:#9AA4C4; --line:#222B4D;
+  --blue:#7C98FF; --on-blue:#070B1C; --blue-soft:#16224F; --good:#4FD08F; --bad:#FF9A7A;
+  --hero-bg:#0E1530; --hero-fg:#EEF1FA; --hero-dim:#9AA4C4; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#070B1C; --surface:#0E1530; --field:#0A1126; --ink:#EEF1FA; --ink2:#9AA4C4; --line:#222B4D;
+  --blue:#7C98FF; --on-blue:#070B1C; --blue-soft:#16224F; --good:#4FD08F; --bad:#FF9A7A;
+  --hero-bg:#0E1530; --hero-fg:#EEF1FA; --hero-dim:#9AA4C4; color-scheme:dark}
+
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font:15px/1.6 var(--text);margin:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 64px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--paper)}
+.wrap{max-width:880px;margin:0 auto}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.05;letter-spacing:-.01em}
+p{margin:0 0 .8em;max-width:65ch}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+
+.hero{background:var(--hero-bg);color:var(--hero-fg);margin-top:16px;padding:40px clamp(20px,5vw,48px) 32px;border-radius:6px}
+.hero .kick{font:600 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--hero-dim);margin-bottom:18px}
+.hero h1{font-size:clamp(44px,11vw,96px);font-weight:900;letter-spacing:-.03em;line-height:.92}
+.hero h1 span{color:var(--blue);display:block}
+.hero .lede{font-size:17px;color:var(--hero-fg);margin:20px 0 0;max-width:52ch}
+.hero .how{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:24px;font:500 12px/1.4 var(--mono);color:var(--hero-dim)}
+.hero .cred{font-size:12px;color:var(--hero-dim);margin:22px 0 0;max-width:70ch}
+
+.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:9;background:var(--paper);border-bottom:1px solid var(--line);margin-top:16px;padding:10px 0 0}
+.nav-top{display:flex;align-items:center;gap:12px;padding-bottom:10px}
+.bar{flex:1;height:6px;background:var(--line);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .3s}
+.nav-top b{font:600 12px var(--mono);min-width:3.2em;text-align:right}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;scrollbar-width:thin}
+.chip{flex:none;background:transparent;border:1px solid var(--line);border-radius:999px;padding:5px 12px 6px;cursor:pointer;font-size:13px;line-height:1.2;position:relative;overflow:hidden;color:var(--ink)}
+.chip:hover{border-color:var(--blue)}
+.chip i{position:absolute;left:0;bottom:0;height:3px;width:0;background:var(--blue)}
+.chip.done{background:var(--blue-soft);border-color:var(--blue)}
+
+.part{padding-top:56px}
+.part .kick{font:600 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--blue);margin-bottom:12px}
+.part h2{font-size:clamp(30px,6vw,46px);font-weight:800}
+.part .intro{margin-top:14px;color:var(--ink2);font-size:16px}
+.sheet{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:clamp(16px,3vw,28px);margin-top:20px;display:flex;flex-direction:column;gap:18px}
+.sheet h3{font-size:18px;font-weight:800}
+.sheet .hint{font-size:13px;color:var(--ink2);margin:-10px 0 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field label,.lbl{font-weight:600;font-size:14px}
+.field small{color:var(--ink2);font-size:12.5px;margin-top:-2px}
+input[type=text],textarea,select{width:100%;font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-width:0}
+textarea{resize:vertical;line-height:1.5}
+input::placeholder,textarea::placeholder{color:var(--ink2);opacity:.7}
+input[type=text]:focus,textarea:focus,select:focus{border-color:var(--blue);outline:none;box-shadow:0 0 0 3px var(--blue-soft)}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;cursor:pointer;line-height:1.45}
+.chk input{margin:3px 0 0;width:17px;height:17px;accent-color:var(--blue);flex:none}
+.chk.on span{color:var(--ink)}
+.rate{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px}
+.rate:last-of-type{border-bottom:0;padding-bottom:0}
+.rate .lbl{flex:1 1 220px}.rate .lbl small{display:block;font-weight:400;color:var(--ink2);font-size:12.5px}
+.dots{display:flex;gap:6px}
+.dots button{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--field);cursor:pointer;font:600 13px var(--mono)}
+.dots button[aria-pressed=true]{background:var(--blue);color:var(--on-blue);border-color:var(--blue)}
+.ex{border:1px dashed var(--line);border-radius:8px;margin-top:20px;background:transparent}
+.ex summary{cursor:pointer;padding:12px 16px;font:600 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+.ex .in{padding:0 16px 16px;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.ex .in div{padding:12px 14px;border-radius:6px;font-size:14px}
+.ex .bad{background:var(--field);border:1px solid var(--line);color:var(--ink2)}
+.ex .good{background:var(--blue-soft)}
+.ex .tag{display:block;font:600 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;margin-bottom:4px;color:var(--ink2)}
+.ex .good .tag{color:var(--blue)}
+.beat{border-top:1px solid var(--line);padding-top:16px;display:grid;gap:12px}
+.beat:first-of-type{border-top:0;padding-top:0}
+.beat h3 span{font:600 11px var(--mono);letter-spacing:.1em;color:var(--blue);display:block;margin-bottom:4px}
+.edit-group{border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.edit-group summary{cursor:pointer;padding:14px 16px;font:800 17px var(--display);display:flex;justify-content:space-between;gap:12px;align-items:center}
+.edit-group summary em{font:600 12px var(--mono);font-style:normal;color:var(--blue);flex:none}
+.edit-group .items{padding:0 16px 16px;display:grid;gap:10px}
+.score{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding:14px 16px;border-radius:8px;background:var(--blue-soft)}
+.score b{font:900 40px/1 var(--display)}
+.score span{font-size:14px}
+.out{font:13px/1.55 var(--mono);white-space:pre-wrap;background:var(--field);border:1px solid var(--line);border-radius:6px;padding:14px;max-height:340px;overflow:auto}
+.btn{background:var(--blue);color:var(--on-blue);border:0;border-radius:6px;padding:11px 18px;font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:hover{filter:brightness(1.08)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px;margin-top:20px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
+.card.wide{grid-column:1/-1}
+.card h3{font:600 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--blue);margin-bottom:8px}
+.card p{margin:0 0 6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.card .empty{color:var(--ink2);font-style:italic}
+.cal{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.cal h4{margin:0 0 8px;font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--blue)}
+.cal .col{display:grid;gap:8px;align-content:start}
+.foot{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;color:var(--ink2);font-size:13px}
+#status{font:500 12px var(--mono);color:var(--ink2)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+
+<div class="wrap">
+  <header class="hero">
+    <div class="kick">The creator strategy workbook</div>
+    <h1>Stop<span>the Scroll</span></h1>
+    <p class="lede">Fill in ten short steps and finish with a content strategy you can start posting from: who it is for, why they care, the idea you lead with, the story, the shoot, the edit, and the first 30 days.</p>
+    <div class="how"><span>10 steps</span><span>about 90 minutes</span><span>saves on this device as you type</span></div>
+  </header>
+
+  <nav class="nav" aria-label="Workbook steps">
+    <div class="nav-top"><div class="bar" role="progressbar" aria-label="Overall progress" aria-valuemin="0" aria-valuemax="100"><i id="bar"></i></div><b id="pct">0%</b></div>
+    <div class="chips" id="chips"></div>
+  </nav>
+
+  <main id="parts"></main>
+
+  <footer class="foot">
+    <span id="status">Nothing typed yet.</span>
+    <button class="btn ghost" id="reset" type="button">Start over</button>
+  </footer>
+</div>
+
+<script>
+(function(){
+var KEY='stop-the-scroll-v1';
+var S={};
+try{S=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){S={}}
+var statusEl=document.getElementById('status');
+function flash(t){statusEl.textContent=t}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));flash('Saved on this device')}catch(e){flash('Browser storage is off. Use Copy in step 10 to keep your work.')}}
+
+function h(tag,attrs){
+  var e=document.createElement(tag),a=attrs||{};
+  for(var k in a){var v=a[k];
+    if(k==='class')e.className=v;
+    else if(k.slice(0,2)==='on')e.addEventListener(k.slice(2),v);
+    else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}
+  for(var i=2;i<arguments.length;i++){
+    var kids=[].concat(arguments[i]);
+    kids.forEach(function(c){if(c==null||c===false)return;e.append(c.nodeType?c:document.createTextNode(c))})}
+  return e;
+}
+
+var cur=null, parts=[], groups=[];
+function reg(id){cur.ids.push(id)}
+function fText(id,label,ph,note){reg(id);var i=h('input',{type:'text',id:id,placeholder:ph||'',autocomplete:'off'});i.value=S[id]||'';
+  i.addEventListener('input',function(){S[id]=i.value;changed()});
+  return h('div',{class:'field'},h('label',{for:id},label),note?h('small',{},note):null,i)}
+function fArea(id,label,ph,rows,note){reg(id);var t=h('textarea',{id:id,rows:rows||3,placeholder:ph||''});t.value=S[id]||'';
+  t.addEventListener('input',function(){S[id]=t.value;changed()});
+  return h('div',{class:'field'},h('label',{for:id},label),note?h('small',{},note):null,t)}
+function fSel(id,label,opts,note){reg(id);var s=h('select',{id:id},h('option',{value:''},'Choose one'),opts.map(function(o){return h('option',{value:o},o)}));s.value=S[id]||'';
+  s.addEventListener('change',function(){S[id]=s.value;changed()});
+  return h('div',{class:'field'},h('label',{for:id},label),note?h('small',{},note):null,s)}
+function fCheck(id,label){reg(id);var c=h('input',{type:'checkbox',id:id});c.checked=!!S[id];
+  var w=h('label',{class:'chk'+(S[id]?' on':''),for:id},c,h('span',{},label));
+  c.addEventListener('change',function(){S[id]=c.checked;w.classList.toggle('on',c.checked);changed()});return w}
+function fRate(id,label,hint){reg(id);var box=h('div',{class:'dots',role:'group','aria-label':label});
+  function paint(){[].forEach.call(box.children,function(b,i){b.setAttribute('aria-pressed',String((S[id]||0)===i+1))})}
+  for(var n=1;n<=5;n++)(function(n){box.append(h('button',{type:'button','aria-label':label+': '+n+' out of 5',onclick:function(){S[id]=(S[id]===n?0:n);paint();changed()}},String(n)))})(n);
+  paint();return h('div',{class:'rate'},h('div',{class:'lbl'},label,hint?h('small',{},hint):null),box)}
+function ex(title,bad,good){return h('details',{class:'ex'},h('summary',{},title),h('div',{class:'in'},
+  bad?h('div',{class:'bad'},h('span',{class:'tag'},'Weak'),bad):null,
+  h('div',{class:'good'},h('span',{class:'tag'},bad?'Strong':'Worked example'),good)))}
+function sheet(){var k=[].slice.call(arguments);return h('div',{class:'sheet'},k)}
+function grid(){return h('div',{class:'grid'},[].slice.call(arguments))}
+
+function v(id,fb){var x=S[id];return (x&&String(x).trim())?String(x).trim():(fb||'')}
+function filled(id){var x=S[id];return x===true||(typeof x==='number'&&x>0)||(typeof x==='string'&&x.trim()!=='')}
+
+/* ---------- the steps ---------- */
+function add(id,short,kick,title,intro,build){cur={id:id,short:short,kick:kick,title:title,intro:intro,ids:[]};parts.push(cur);cur.nodes=build()}
+
+var PLATFORMS=['Instagram Reels','TikTok','YouTube Shorts','YouTube (long form)','LinkedIn','Facebook','Other'];
+
+add('snap','Snapshot','Step 1 of 10 · Set the scene','Your snapshot','Four minutes. This is the frame every later step sits inside, so be blunt about what you have and what you want.',function(){return [
+  sheet(
+    grid(fText('s_name','Your name or handle','@yourhandle'),fText('s_niche','Your niche in five words or fewer','e.g. budget meal prep for students')),
+    fArea('s_offer','What are you trying to grow?','A product, a service, a newsletter, a channel, or you as a personality. Say what it is in one or two lines.',2),
+    grid(fSel('s_platform','Main platform',PLATFORMS),fSel('s_goal','Your 90-day goal',['Awareness (reach and followers)','Leads (emails, DMs, bookings)','Sales','Community (comments and repeat viewers)']),fSel('s_hours','Hours per week you can give this',['Under 3','3 to 6','6 to 10','10 or more'])),
+    fArea('s_assets','What do you already have?','Audience size, your best-performing post, past customers, a product photo library, a camera you like. Anything you can build on.',3)
+  )]});
+
+add('c','Customer','Step 2 of 10 · CRAFT: C','Choose your customer','The first mistake is talking to everybody. An ad or post lands harder when it feels made for one person in one real situation. Go past age and gender and ask what is happening in their life when your offer becomes relevant.',function(){return [
+  ex('See a worked example','"Men aged 18 to 45 who want grooming products."','"Young professionals who groom at home before work and want to look put-together without spending much time."'),
+  sheet(
+    h('h3',{},'One sentence'),
+    fArea('c_who','My customers are…','Describe who they are, not just their demographics.',2),
+    fArea('c_when','…and they need my offer when…','Name the moment: before a date, Sunday night, the third failed diet, the day the invoice is late.',2),
+    h('h3',{},'Three questions'),
+    grid(fArea('c_want','What do they want?','',3),fArea('c_frus','What frustrates them?','',3),fArea('c_stop','What would make them stop scrolling?','A face, a question, a number, a mistake they recognise.',3)),
+    fSel('c_action','The one action this content should drive',['Awareness','A visit (profile, site, store)','A lead','A purchase']),
+    fCheck('c_ok','I can picture one specific person, not a crowd.')
+  )]});
+
+add('r','Reason','Step 3 of 10 · CRAFT: R','Research the real reason','People rarely buy from a description alone. They buy because something in their life makes your offer relevant. Find that reason before inventing the post. An observation is a behaviour you can see. An insight is your explanation of the human motive underneath it, and it stays a hypothesis until customers confirm it.',function(){return [
+  ex('See a worked example','"Men like looking good."','Observation: people spend extra time grooming before interviews, dates and big meetings. Insight: grooming is a small ritual that helps people feel ready for an important moment.'),
+  sheet(
+    h('h3',{},'Where I looked'),
+    h('p',{class:'hint'},'Tick the places you actually looked. Guessing does not count.'),
+    fCheck('r_rev','Reviews of my offer or competitors'),
+    fCheck('r_com','Comments and replies on posts in my niche'),
+    fCheck('r_dm','DMs, emails or customer calls'),
+    fCheck('r_watch','Watching what people do before they buy'),
+    h('h3',{},'Three observations'),
+    fText('r_o1','Observation 1','Something you can point to, not interpret'),
+    fText('r_o2','Observation 2',''),
+    fText('r_o3','Observation 3',''),
+    h('h3',{},'Your insight'),
+    grid(fText('r_do','My customers do…','the behaviour'),fText('r_deep','…because deep down they want…','the human motive')),
+    fArea('r_test','How will I check this is true?','Ask five customers, run a poll, count repeated comments, test it in a post.',2),
+    fCheck('r_hyp','I am treating this as a hypothesis until customers confirm it.')
+  )]});
+
+add('a','Promise','Step 4 of 10 · CRAFT: A','Articulate your promise','Connect the insight to something you can honestly deliver. A feature is what you have. A functional benefit is what it helps someone do. An emotional benefit is how that result makes them feel. Your promise is the single idea you want remembered, simple enough to guide every scene.',function(){return [
+  ex('See a worked example','"GroomWell makes premium trimmers with great features."','Functional: convenient grooming at home. Emotional: feeling prepared and confident. Promise: "Feel ready for the moments that matter."'),
+  sheet(
+    fText('a_fun','My offer helps people…','The functional benefit'),
+    fText('a_emo','This makes them feel…','The emotional benefit'),
+    fText('a_pro','My brand stands for…','The promise, ideally ten words or fewer'),
+    h('h3',{},'Honesty check'),
+    fCheck('a_c1','My offer has a believable role in delivering that feeling.'),
+    fCheck('a_c2','I can keep this promise every time, not just on a good day.'),
+    fCheck('a_c3','It is simple enough that it could guide every scene I film.')
+  )]});
+
+add('f','Big idea','Step 5 of 10 · CRAFT: F','Find the big idea','A big idea is a creative concept that can become a post, not a slogan. It is the surprising way you make your insight visible. Write three different concepts from the same promise using three techniques, then pick one.',function(){return [
+  ex('See a worked example','"A man uses GroomWell and looks handsome."','A man carefully prepares for what looks like the biggest interview of his life. Only at the end do we learn he is getting ready to meet his newborn daughter.'),
+  sheet(
+    h('p',{class:'hint'},'Reversal: show the opposite of what people expect. Contrast: put two conflicting truths together. Reveal: hide an important detail until the end. For each idea ask "Why would someone watch this?" and "Why should my brand be the one telling it?"'),
+    h('h3',{},'Reversal'),
+    fArea('f_rev','One-sentence concept','',2),
+    grid(fArea('f_rev_w','Why would someone watch?','',2),fArea('f_rev_b','Why should I tell it?','',2)),
+    h('h3',{},'Contrast'),
+    fArea('f_con','One-sentence concept','',2),
+    grid(fArea('f_con_w','Why would someone watch?','',2),fArea('f_con_b','Why should I tell it?','',2)),
+    h('h3',{},'Reveal'),
+    fArea('f_rvl','One-sentence concept','',2),
+    grid(fArea('f_rvl_w','Why would someone watch?','',2),fArea('f_rvl_b','Why should I tell it?','',2)),
+    h('h3',{},'Pick your lead idea'),
+    fSel('f_pick','The strongest of the three',['Reversal','Contrast','Reveal']),
+    fCheck('f_one','I can say it in one sentence that makes someone want to watch.'),
+    h('h3',{},'Turn it into a series'),
+    h('p',{class:'hint'},'One idea becomes a strategy when it repeats. Name three recurring formats that all carry your promise.'),
+    grid(fText('f_p1','Series 1','Name and one-line format'),fText('f_p2','Series 2',''),fText('f_p3','Series 3',''))
+  )]});
+
+add('t','Story','Step 6 of 10 · CRAFT: T','Tell the story','Turn the idea into something a stranger can follow without explanation. Start with a character, something they want, and a reason they might not get it. Every scene should make the viewer ask what happens next. Plan your flagship video here, before any camera angle or AI prompt.',function(){
+  var names=['Setup','Desire','Conflict','Turning point','Resolution'];
+  var hints=['Introduce the character.','Show what they want.','Create tension.','Introduce a change or surprise.','Deliver the emotional payoff and the brand.'];
+  var bs=names.map(function(n,i){var k=i+1;return h('div',{class:'beat'},
+    h('h3',{},h('span',{},'Beat '+k+' of 5'),n),h('p',{class:'hint'},hints[i]),
+    fArea('b'+k+'_line','In one sentence','',2),
+    grid(fText('b'+k+'_see','We see','Action, face, place'),fText('b'+k+'_hear','We hear','Sound, voice, silence'),fText('b'+k+'_feel','Viewer feels','One emotion')))});
+  return [
+  ex('See a worked example',null,'Setup: a man irons his shirt and checks his look. Desire: he wants to look his best for an important meeting. Conflict: he is nervous, keeps checking his phone, trims his beard with care. Turning point: he walks into a maternity ward. Resolution: he meets his newborn daughter, then the brand line.'),
+  sheet(fText('t_char','Your main character','Who are we watching? One line.')),
+  sheet(bs),
+  sheet(
+    fArea('t_20','Tell it to a friend in 20 seconds','About 40 words. If you cannot, the story is too complicated.',3),
+    fCheck('t_hook','The first 2 to 3 seconds create curiosity, emotion or visual interest.'),
+    fCheck('t_cut','I crossed out any scene that adds nothing.'),
+    fCheck('t_story','The story is about the person, and the offer enters only after we care.')
+  )]});
+
+add('p','Brief','Step 7 of 10 · Make','Production brief','Describe what you will shoot or generate in plain language. Faces, places and light must stay identical shot to shot, so fix them once here and reuse them. The prompts at the bottom assemble themselves from your answers, ready for an AI video tool or a shot list.',function(){return [
+  sheet(
+    h('h3',{},'Format'),
+    grid(fSel('p_fmt','Frame',['9:16 vertical','4:5 portrait','1:1 square','16:9 wide']),fSel('p_len','Length in seconds',['15','30','45','60','90'])),
+    h('h3',{},'Character and consistency lock'),
+    fArea('p_char','Describe the recurring face(s)','Age range, build, hair, wardrobe, and what they are carrying.',3),
+    fText('p_lock','One named detail that never changes','e.g. small scar over left eyebrow, green watch'),
+    h('h3',{},'Location'),
+    fArea('p_set','Where does it happen?','Room, props, what is on the walls, where the camera sits. Keep it to one location if you can.',3),
+    grid(
+      fSel('p_cam','Camera',['handheld close-up','locked wide shot','slow push-in','over-the-shoulder','overhead']),
+      fSel('p_light','Lighting',['soft window daylight','warm tungsten evening','bright high-key studio','moody low-key','golden hour outdoors']))
+  ),
+  sheet(
+    h('h3',{},'Voiceover'),
+    h('p',{class:'hint'},'Lean beats long. Hook, what it is, the offer name, the claim, the payoff.'),
+    fArea('p_vo','Script','Write the lines you will say or record.',5),
+    h('div',{class:'row'},h('span',{id:'vo_count',class:'lbl'},'0 words'))
+  ),
+  sheet(
+    h('h3',{},'Music'),
+    grid(fText('p_m1','Track for the opening moment','e.g. restrained piano, building'),fText('p_m2','Track for the offer moment','e.g. light, confident, upbeat')),
+    fText('p_mx','Leave out','e.g. vocals, trap hi-hats, stock "epic" trailer')
+  ),
+  sheet(
+    h('h3',{},'Your shot prompts'),
+    h('p',{class:'hint'},'One per story beat from step 6. Edit freely before you use them.'),
+    h('div',{class:'out',id:'shots'}),
+    h('div',{class:'row'},h('button',{class:'btn',type:'button','data-copy':'shots'},'Copy shot prompts'))
+  )]});
+
+var EDIT=[
+ ['Story and emotional flow',['The first 2 to 3 seconds create curiosity, emotion or visual interest.','There is a clear setup, development, climax and payoff.','Every shot moves the story forward or strengthens an emotion.','I tried changing the order of shots to see if it plays better.','The whole video builds toward one memorable moment.','The ending leaves the intended feeling or message.']],
+ ['Pacing and cuts',['I removed the dead frames before and after each action.','Shot lengths follow emotion instead of being equal.','There are reaction shots that carry feeling.','I mix wide, medium and close-up shots.','The rhythm changes as the story develops.','Cuts land on meaningful actions, lines, movements or beats.','Important emotional moments have room to breathe.']],
+ ['Sound design',['Each location has fitting ambient sound.','Foley (footsteps, cloth, objects) is added where it matters.','Key actions and reveals are emphasised with sound.','Risers and whooshes appear only where they improve a transition.','I tried a moment of silence before the next scene.','Sound perspective matches camera distance and place.','Voice, music, ambience and effects are balanced without fighting.']],
+ ['Music and emotional impact',['The music carries the intended emotion, not just "cinematic".','It evolves as the story evolves.','Important cuts and reveals land on musical accents.','Music drops under dialogue and emotional moments.','The musical climax supports the visual climax.','I considered a tempo change or silence for contrast.','The music resolves with the final scene or brand message.']],
+ ['Colour correction and grading',['Exposure, white balance and contrast match between connected shots.','Skin tones and product colours look natural and stay consistent.','The palette supports the emotion and the brand.','Colour draws the eye to the most important subject.','Key emotional moments are treated differently only when the story justifies it.','The grade holds across generated or filmed shots in the same scene.','I checked shadows, highlights, saturation and clipping on the final export.']],
+ ['Transitions and effects',['Clean cuts are my default, not effects everywhere.','Each transition is motivated by movement, shape, story or sound.','Any speed ramp helps the action and does not look artificial.','I fixed distracting camera jitter and mismatched movement.','I removed visible AI artefacts, flicker and continuity errors where possible.','Blur, shake, glow and grain are used on purpose.','Removing any effect would not make it feel more polished.']],
+ ['Graphics and brand',['Animated graphics are needed to explain, emphasise or direct attention.','Type and motion graphics match my visual identity.','Graphics enter and exit at natural moments.','The offer is established clearly without interrupting the story.','Logo placement and reveal suit the tone.','The final message or call to action is legible and memorable.']],
+ ['Final quality control',['It still makes sense with the sound off.','Listening without visuals reveals a coherent emotional progression.','A first-time viewer understands it without explanation.','There is no unintended drop in attention or intensity.','Characters, lighting, scale and locations stay consistent.','It works on a phone screen with small speakers.','I would watch it again and I can remember the main idea afterwards.']]
+];
+add('e','Edit','Step 8 of 10 · Polish','Edit pass','Raw clips are not a post. Work through the eight stages below on your cut. Tick an item only when you have checked it on the actual video.',function(){
+  return [h('div',{style:'display:grid;gap:12px;margin-top:20px'},EDIT.map(function(g,gi){
+    var ids=g[1].map(function(_,ii){return 'e'+gi+'_'+ii});
+    var cnt=h('em',{},'0/'+ids.length);groups.push({el:cnt,ids:ids});
+    return h('details',{class:'edit-group',open:gi===0},h('summary',{},h('span',{},(gi+1)+'. '+g[0]),cnt),
+      h('div',{class:'items'},g[1].map(function(t,ii){return fCheck(ids[ii],t)})))}))]});
+
+var DIMS=[['rv_story','Storytelling','Does it hold attention and pay off?'],['rv_vis','Visuals','Composition, clarity, look'],['rv_char','Character consistency','Same faces and wardrobe throughout'],['rv_light','Lighting','Motivated, consistent, flattering'],['rv_col','Colour grading','Supports emotion and brand'],['rv_mus','Music','Matches mood and moves with the story'],['rv_pace','Pacing','Energy and rhythm for the platform'],['rv_prod','Offer presentation','Visible, believable, not shoved in'],['rv_mkt','Marketing effectiveness','Will it drive the one action from step 2?']];
+add('rv','Review','Step 9 of 10 · Polish','Creative director review','Step back and judge the cut the way an experienced creative director would, from both the filmmaking side and the marketing side. Be honest. A 3 is allowed.',function(){return [
+  sheet(
+    h('h3',{},'The brief you are judging against'),
+    grid(fText('rv_obj','Objective','e.g. get a DM to book a call'),fText('rv_aud','Target audience',''),fText('rv_plat','Platform',''),fText('rv_emo','Emotion I want viewers to feel','')),
+  ),
+  sheet(
+    h('h3',{},'Score each area from 1 to 5'),
+    DIMS.map(function(d){return fRate(d[0],d[1],d[2])}),
+    h('div',{class:'score',id:'score'},h('b',{id:'avg'},'–'),h('span',{id:'verdict'},'Rate at least three areas to see a verdict.'))
+  ),
+  sheet(
+    h('h3',{},'What is working'),
+    grid(fText('rv_w1','Keep 1',''),fText('rv_w2','Keep 2',''),fText('rv_w3','Keep 3','')),
+    h('h3',{},'What needs improvement'),
+    grid(fText('rv_n1','Weak spot 1',''),fText('rv_n2','Weak spot 2',''),fText('rv_n3','Weak spot 3','')),
+    h('h3',{},'Changes before I publish, most important first'),
+    fText('rv_c1','Fix 1','The change that matters most'),
+    fText('rv_c2','Fix 2',''),
+    fText('rv_c3','Fix 3',''),
+    fCheck('rv_done','I made the fixes and watched it again start to finish.')
+  )]});
+
+add('l','Launch','Step 10 of 10 · Launch','Launch and 30-day plan','A strategy is a promise about what you will do on which days. Plan four weeks, decide what you will measure, and decide in advance what you will do with the result.',function(){
+  var wk=[1,2,3,4].map(function(w){return h('div',{class:'col'},h('h4',{},'Week '+w),
+    fText('w'+w+'_1','Post 1','Hook or title'),fText('w'+w+'_2','Post 2',''),fText('w'+w+'_3','Post 3',''))});
+  return [
+  sheet(
+    grid(fSel('l_cad','How often I will post',['1 per week','2 per week','3 per week','4 to 5 per week','Daily']),fSel('l_day','Day I review results',['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'])),
+    fSel('l_met','The one number I watch most',['Viewers who stay past 3 seconds','Average watch time','Saves','Shares','Comments','Profile visits','Link clicks','Leads','Sales'])
+  ),
+  sheet(h('h3',{},'Four-week calendar'),h('p',{class:'hint'},'Lead with your flagship video from step 6, then use your three series from step 5.'),h('div',{class:'cal'},wk)),
+  sheet(
+    fText('l_test','The one thing I will test this month','e.g. opening with the reveal versus opening with the question'),
+    fText('l_win','What counts as a winner','e.g. 30% higher 3-second hold than my average'),
+    fText('l_rule','If a post wins, I will…','e.g. remake the hook three ways and post them this week'),
+    fText('l_paid','Paid boost (optional)','Which winner gets budget, how much, and to whom'),
+    fCheck('l_one','I know the one action each post asks the viewer to take.')
+  )]});
+
+/* summary is built after the others */
+function summaryText(){
+  var L=[];function line(k,x){L.push(k+': '+(x||'—'))}
+  L.push('STOP THE SCROLL: MY STRATEGY ON A PAGE');L.push('');
+  line('Creator',[v('s_name'),v('s_niche')].filter(Boolean).join(' · '));
+  line('Growing',v('s_offer'));line('Platform',v('s_platform'));line('90-day goal',v('s_goal'));line('Time per week',v('s_hours'));
+  L.push('');
+  line('Customer',v('c_who'));line('They need me when',v('c_when'));line('What stops their scroll',v('c_stop'));line('One action',v('c_action'));
+  L.push('');
+  line('Insight','My customers '+v('r_do','…')+' because deep down they want '+v('r_deep','…'));
+  line('Promise',v('a_pro'));line('Functional / emotional',[v('a_fun'),v('a_emo')].filter(Boolean).join(' / '));
+  L.push('');
+  var pick=v('f_pick');var map={Reversal:'f_rev',Contrast:'f_con',Reveal:'f_rvl'};
+  line('Lead idea'+(pick?' ('+pick+')':''),pick?v(map[pick]):'');
+  line('Series',[v('f_p1'),v('f_p2'),v('f_p3')].filter(Boolean).join(' | '));
+  L.push('');
+  L.push('Flagship story'+(v('t_char')?' ('+v('t_char')+')':''));
+  ['Setup','Desire','Conflict','Turning point','Resolution'].forEach(function(n,i){L.push('  '+(i+1)+'. '+n+': '+(v('b'+(i+1)+'_line')||'—'))});
+  L.push('');
+  line('Format',[v('p_fmt'),v('p_len')?v('p_len')+'s':''].filter(Boolean).join(', '));
+  line('Cadence',v('l_cad'));line('Key metric',v('l_met'));line('Review day',v('l_day'));
+  line('Test this month',v('l_test'));line('Winner means',v('l_win'));line('If it wins',v('l_rule'));
+  L.push('');L.push('30-day calendar');
+  for(var w=1;w<=4;w++){L.push('  Week '+w+': '+[1,2,3].map(function(n){return v('w'+w+'_'+n,'—')}).join(' | '))}
+  return L.join('\n');
+}
+
+add('sum','Plan','Your result','Strategy on a page','Everything you wrote, in one place. Gaps show in grey. Go back to any step and the page updates itself.',function(){
+  function card(title,id,wide){return h('div',{class:'card'+(wide?' wide':'')},h('h3',{},title),h('div',{'data-sum':id}))}
+  return [
+  h('div',{class:'cards'},
+    card('Who it is for','who'),card('Why they care','why'),card('My promise','promise'),card('Lead idea','idea'),
+    card('Flagship story','story',true),card('Plan','plan'),card('Test and rule','test')),
+  sheet(
+    h('h3',{},'Plain-text version'),
+    h('div',{class:'out',id:'plain'}),
+    h('div',{class:'row'},h('button',{class:'btn',type:'button','data-copy':'plain'},'Copy my strategy'),h('span',{id:'copyMsg',class:'lbl'},''))
+  )]});
+
+/* ---------- render ---------- */
+var main=document.getElementById('parts'),chips=document.getElementById('chips');
+parts.forEach(function(p,i){
+  var sec=h('section',{class:'part',id:'part-'+p.id},h('div',{class:'kick'},p.kick),h('h2',{},p.title),h('p',{class:'intro'},p.intro),p.nodes);
+  main.append(sec);p.sec=sec;
+  if(p.id!=='sum'){
+    var bar=h('i');var c=h('button',{class:'chip',type:'button',onclick:function(){sec.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'})}},p.short,bar);
+    p.chip=c;p.bar=bar;chips.append(c);
+  }else{
+    var c2=h('button',{class:'chip',type:'button',onclick:function(){sec.scrollIntoView({behavior:'smooth',block:'start'})}},'My plan');chips.append(c2)}
+});
+// keep scrolled-to heading clear of the sticky nav
+var st=document.createElement('style');st.textContent='.part{scroll-margin-top:110px}';document.head.append(st);
+
+function paragraphs(arr){var any=arr.some(function(x){return x&&x[1]});
+  return arr.map(function(x){var p=h('p',{},x[1]?(x[0]?x[0]+': ':'')+x[1]:'');if(!x[1]){p.className='empty';p.textContent=(x[0]?x[0]+': ':'')+'Not filled in yet'}return p})}
+function setSum(id,arr){var box=document.querySelector('[data-sum="'+id+'"]');box.replaceChildren.apply(box,paragraphs(arr))}
+
+function refresh(){
+  var total=0,done=0;
+  parts.forEach(function(p){
+    if(!p.ids.length)return;
+    var d=p.ids.filter(filled).length;total+=p.ids.length;done+=d;
+    var pc=d/p.ids.length;p.bar.style.width=(pc*100)+'%';p.chip.classList.toggle('done',pc>=1)});
+  var pct=total?Math.round(done/total*100):0;
+  document.getElementById('bar').style.width=pct+'%';document.getElementById('pct').textContent=pct+'%';
+  document.querySelector('[role=progressbar]').setAttribute('aria-valuenow',pct);
+  groups.forEach(function(g){g.el.textContent=g.ids.filter(filled).length+'/'+g.ids.length});
+  // voiceover words vs length
+  var words=(S.p_vo||'').trim().split(/\s+/).filter(Boolean).length;var len=parseInt(S.p_len,10);
+  var vc=document.getElementById('vo_count');
+  vc.textContent=words+' words'+(len?' · aim for about '+Math.round(len*2.3)+' or fewer for '+len+' seconds':'');
+  // score
+  var rs=DIMS.map(function(d){return S[d[0]]||0}).filter(function(x){return x>0});
+  var avg=rs.length?rs.reduce(function(a,b){return a+b},0)/rs.length:0;
+  document.getElementById('avg').textContent=rs.length?avg.toFixed(1):'–';
+  document.getElementById('verdict').textContent=rs.length<3?'Rate at least three areas to see a verdict.':avg>=4?'Ready to publish once your fixes are done.':avg>=3?'Close. One more edit pass on your lowest scores first.':'Not ready. Go back to the story and the edit before posting.';
+  // shot prompts
+  var names=['Setup','Desire','Conflict','Turning point','Resolution'],out=[];
+  names.forEach(function(n,i){var k=i+1;
+    out.push('SHOT '+k+' · '+n.toUpperCase()+'\n'+
+      'Character (identical in every shot): '+v('p_char','[describe in step 7]')+(v('p_lock')?'. Never-changing detail: '+v('p_lock'):'')+'.\n'+
+      'Location: '+v('p_set','[describe in step 7]')+'.\n'+
+      'Action: '+v('b'+k+'_see','[fill in step 6]')+'. Sound: '+v('b'+k+'_hear','[fill in step 6]')+'. Viewer should feel: '+v('b'+k+'_feel','[fill in step 6]')+'.\n'+
+      'Camera: '+v('p_cam','[choose]')+'. Lighting: '+v('p_light','[choose]')+'. Frame: '+v('p_fmt','[choose]')+'.\n'+
+      'Keep faces, wardrobe, location and light identical to the other shots. No on-screen text.')});
+  document.getElementById('shots').textContent=out.join('\n\n');
+  // summary cards
+  var pick=v('f_pick'),map={Reversal:'f_rev',Contrast:'f_con',Reveal:'f_rvl'};
+  setSum('who',[['',v('c_who')],['Needs me when',v('c_when')],['Stops the scroll',v('c_stop')]]);
+  setSum('why',[['Insight',v('r_do')||v('r_deep')?'My customers '+v('r_do','…')+' because deep down they want '+v('r_deep','…'):''],['Looked at',[['r_rev','reviews'],['r_com','comments'],['r_dm','DMs and calls'],['r_watch','behaviour']].filter(function(x){return S[x[0]]}).map(function(x){return x[1]}).join(', ')]]);
+  setSum('promise',[['',v('a_pro')],['Helps people',v('a_fun')],['Makes them feel',v('a_emo')]]);
+  setSum('idea',[[pick||'Idea',pick?v(map[pick]):''],['Series',[v('f_p1'),v('f_p2'),v('f_p3')].filter(Boolean).join(' · ')]]);
+  setSum('story',names.map(function(n,i){return [n,v('b'+(i+1)+'_line')]}));
+  setSum('plan',[['Platform',v('s_platform')],['Cadence',v('l_cad')],['Watch',v('l_met')],['Review on',v('l_day')],['Action asked',v('c_action')]]);
+  setSum('test',[['Testing',v('l_test')],['Winner means',v('l_win')],['If it wins',v('l_rule')]]);
+  document.getElementById('plain').textContent=summaryText();
+}
+function changed(){refresh();clearTimeout(changed.t);changed.t=setTimeout(save,350)}
+refresh();
+if(Object.keys(S).length)flash('Welcome back. Your answers are loaded.');else flash('Nothing typed yet.');
+
+/* copy buttons */
+document.addEventListener('click',function(e){
+  var b=e.target.closest('[data-copy]');if(!b)return;
+  var node=document.getElementById(b.getAttribute('data-copy')),txt=node.textContent;
+  function fallback(){var r=document.createRange();r.selectNodeContents(node);var s=getSelection();s.removeAllRanges();s.addRange(r);document.getElementById('copyMsg')&&(document.getElementById('copyMsg').textContent='Text selected. Press copy on your device.')}
+  try{navigator.clipboard.writeText(txt).then(function(){var m=document.getElementById('copyMsg');if(m)m.textContent='Copied.';b.textContent='Copied';setTimeout(function(){b.textContent=b.getAttribute('data-copy')==='plain'?'Copy my strategy':'Copy shot prompts'},1800)},fallback)}catch(err){fallback()}
+});
+
+/* start over, with an in-page confirm */
+var rb=document.getElementById('reset'),rt;
+rb.addEventListener('click',function(){
+  if(rb.dataset.armed){S={};try{localStorage.removeItem(KEY)}catch(e){}location.reload();return}
+  rb.dataset.armed='1';rb.textContent='Click again to erase everything';clearTimeout(rt);
+  rt=setTimeout(function(){delete rb.dataset.armed;rb.textContent='Start over'},4000)});
+})();
+</script>
+
+</body>
+</html>
